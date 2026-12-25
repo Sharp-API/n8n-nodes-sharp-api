@@ -1,0 +1,67 @@
+{
+  "name": "@sharp-api/n8n-nodes-sharp-api",
+  "version": "0.1.0",
+  "description": "Official n8n community node for SharpAPI — real-time sportsbook odds, player props, +EV bets, arbitrage, middles, live scores, and prediction markets.",
+  "keywords": [
+    "n8n-community-node-package",
+    "sharpapi",
+    "sports odds",
+    "sports betting",
+    "odds api",
+    "ev betting",
+    "arbitrage",
+    "player props",
+    "pinnacle",
+    "polymarket",
+    "kalshi",
+    "live scores"
+  ],
+  "license": "MIT",
+  "homepage": "https://sharpapi.io",
+  "author": {
+    "name": "SharpAPI",
+    "email": "hello@sharpapi.io",
+    "url": "https://sharpapi.io"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sharp-API/n8n-nodes-sharp-api.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Sharp-API/n8n-nodes-sharp-api/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "files": [
+    "dist",
+    "templates"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": [
+      "dist/credentials/SharpApiApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/SharpApi/SharpApi.node.js"
+    ]
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc && node scripts/copy-assets.mjs",
+    "test": "node --test test/*.test.mjs",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "n8n-workflow": "^1.85.0",
+    "typescript": "^5.8.0"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}

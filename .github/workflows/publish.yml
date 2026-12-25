@@ -1,0 +1,60 @@
+# Publish @sharp-api/n8n-nodes-sharp-api to npm.
+#
+# Use OIDC trusted publishing without NPM_TOKEN. The npm CLI negotiates OIDC;
+# --provenance adds the SLSA attestation required for verified n8n Cloud nodes.
+#
+# Trusted publishing requires Node >= 22.14 and npm CLI >= 11.5.1.
+# The trusted publisher configuration on npmjs.com must match this filename
+# (`publish.yml`) exactly (case-sensitive).
+name: Publish to npm
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node-version: ["22", "24"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+
+  publish:
+    if: github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v')
+    needs: gate
+    environment: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm install -g npm@11.5.1
+      - name: Publish to npm
+        run: npm publish --provenance --access public

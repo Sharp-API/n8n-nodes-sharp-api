@@ -1,0 +1,66 @@
+{
+  "name": "SharpAPI — Discord +EV Bet Alerts (Pro+)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 2 }]
+        }
+      },
+      "id": "schedule-ev",
+      "name": "Every 2 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "resource": "opportunity",
+        "operation": "getEv",
+        "evFilters": {
+          "min_ev": 3,
+          "is_live": "false",
+          "limit": 25
+        }
+      },
+      "id": "sharpapi-ev",
+      "name": "SharpAPI Find +EV Bets",
+      "type": "@sharp-api/n8n-nodes-sharp-api.sharpApi",
+      "typeVersion": 1,
+      "position": [460, 300],
+      "credentials": {
+        "sharpApiOddsApi": { "id": "REPLACE_WITH_YOUR_SHARPAPI_CREDENTIAL", "name": "SharpAPI Odds API" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nstaticData.seen = staticData.seen || {};\nconst now = Date.now();\n// Prune alerts older than 30 minutes so re-appearing edges can alert again\nfor (const [k, ts] of Object.entries(staticData.seen)) {\n  if (now - ts > 30 * 60 * 1000) delete staticData.seen[k];\n}\n\nconst fmtOdds = (o) => (Number(o) > 0 ? `+${o}` : String(o ?? ''));\nconst prettify = (s) => String(s || '').replace(/_/g, ' ').replace(/\\b\\w/g, (c) => c.toUpperCase());\n\nconst MAX_PER_RUN = 5;\nconst out = [];\nfor (const item of $input.all()) {\n  if (out.length >= MAX_PER_RUN) break;\n  const r = item.json;\n  if (!r || r.possibly_stale === true || r.is_pickem === true) continue;\n  const id = String(r.id || `${r.event_id}:${r.market_type}:${r.display_selection}:${r.sportsbook}`);\n  if (staticData.seen[id]) continue;\n  // Mark seen ONLY for alerts that will actually be sent this run\n  staticData.seen[id] = now;\n  const odds = fmtOdds(r.odds_american);\n  const fair = fmtOdds(r.no_vig_odds);\n  const ev = Number(r.ev_percentage || 0).toFixed(1);\n  const market = String(r.market_label || prettify(r.market_type || '') || 'Unknown');\n  const fields = [\n    { name: 'Game', value: String(r.event_name || 'Unknown game'), inline: false },\n    { name: 'Market', value: market, inline: true },\n    { name: 'Sportsbook', value: String(r.sportsbook || 'Unknown'), inline: true },\n    { name: 'Odds vs Fair', value: fair ? `${odds} vs ${fair}` : (odds || 'N/A'), inline: true }\n  ];\n  if (r.sharp_book) {\n    fields.push({ name: 'Sharp Ref', value: String(r.sharp_book), inline: true });\n  }\n  fields.push({ name: 'Sportsbook Link', value: r.deep_link ? `[Open link](${r.deep_link})` : 'N/A', inline: true });\n  out.push({\n    json: {\n      embeds: [{\n        title: `+${ev}% EV · ${r.display_selection || r.selection || 'Pick'} (${odds})`,\n        url: r.deep_link || 'https://sharpapi.io',\n        color: 1096065,\n        fields,\n        footer: { text: 'Data provided by SharpAPI (sharpapi.io)' },\n        timestamp: new Date().toISOString()\n      }]\n    }\n  });\n}\nreturn out;"
+      },
+      "id": "dedupe-format-discord",
+      "name": "Filter Fresh & Dedupe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://discord.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "discord-webhook",
+      "name": "Send Discord Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 300]
+    }
+  ],
+  "connections": {
+    "Every 2 Minutes": { "main": [[{ "node": "SharpAPI Find +EV Bets", "type": "main", "index": 0 }]] },
+    "SharpAPI Find +EV Bets": { "main": [[{ "node": "Filter Fresh & Dedupe", "type": "main", "index": 0 }]] },
+    "Filter Fresh & Dedupe": { "main": [[{ "node": "Send Discord Alert", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

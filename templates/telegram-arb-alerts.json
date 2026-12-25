@@ -1,0 +1,69 @@
+{
+  "name": "SharpAPI — Telegram Arbitrage Alerts (Hobby+)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 1 }]
+        }
+      },
+      "id": "schedule-arb",
+      "name": "Every 1 Minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "resource": "opportunity",
+        "operation": "getArbitrage",
+        "arbFilters": {
+          "min_profit": 1,
+          "limit": 20
+        }
+      },
+      "id": "sharpapi-arb",
+      "name": "SharpAPI Find Arbitrage",
+      "type": "@sharp-api/n8n-nodes-sharp-api.sharpApi",
+      "typeVersion": 1,
+      "position": [460, 300],
+      "credentials": {
+        "sharpApiOddsApi": { "id": "REPLACE_WITH_YOUR_SHARPAPI_CREDENTIAL", "name": "SharpAPI Odds API" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nstaticData.seen = staticData.seen || {};\nconst now = Date.now();\nfor (const [k, ts] of Object.entries(staticData.seen)) {\n  if (now - ts > 15 * 60 * 1000) delete staticData.seen[k];\n}\n\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst fmtOdds = (o) => (Number(o) > 0 ? `+${o}` : String(o));\nconst isSuspicious = (r) => Array.isArray(r.warnings) && r.warnings.some((w) => w === 'HIGH_PROFIT_SUSPICIOUS' || w === 'LIVE_HIGH_PROFIT_SUSPICIOUS');\n\nconst MAX_PER_RUN = 5;\nconst out = [];\nfor (const item of $input.all()) {\n  if (out.length >= MAX_PER_RUN) break;\n  const r = item.json;\n  if (!r || r.possibly_stale === true || isSuspicious(r)) continue;\n  const legs = Array.isArray(r.legs) ? r.legs : [];\n  if (legs.length < 2) continue;\n  // Never invent stake percentages: skip rows where any leg lacks a real stake_percent\n  if (legs.some((leg) => typeof leg.stake_percent !== 'number' || !isFinite(leg.stake_percent) || leg.stake_percent <= 0)) continue;\n  const id = String(r.id || `${r.event_id}:${r.market_type}`);\n  if (staticData.seen[id]) continue;\n  // Mark seen ONLY for alerts actually sent this run\n  staticData.seen[id] = now;\n  const net = Number(r.estimated_net_profit_percent ?? r.profit_percent ?? 0).toFixed(2);\n  const mt = String(r.market_type || '').toLowerCase();\n  const isSpread = mt.includes('spread') || mt.includes('handicap') || mt.includes('run_line') || mt.includes('puck_line');\n  const legLines = legs.map((leg, idx) => {\n    const player = String(leg.player_name || r.player_name || '').trim();\n    const rawSel = String(leg.selection || '').trim();\n    const sel = player && !rawSel.toLowerCase().includes(player.toLowerCase()) ? `${player} ${rawSel}` : (rawSel || player);\n    const linePart = leg.line != null ? ` ${isSpread && typeof leg.line === 'number' && leg.line > 0 ? `+${leg.line}` : leg.line}` : '';\n    const link = leg.deep_link ? ` · <a href=\"${esc(leg.deep_link)}\">Open</a>` : '';\n    return `• Leg ${idx + 1}: <b>${esc(leg.sportsbook || '')}</b> — ${esc(sel + linePart)} (${esc(fmtOdds(leg.odds_american))}) · ${leg.stake_percent.toFixed(1)}% stake${link}`;\n  });\n  const text = [\n    `<b>+${esc(net)}% Est. Net Arb (${legs.length}-way)</b> · ${esc(r.event_name || '')}`,\n    `Market: ${esc(r.market_label || r.market_type || '')} (${r.is_live ? 'LIVE' : 'Upcoming'})`,\n    ...legLines,\n    `<i>Est. net profit if all ${legs.length} legs fill at listed prices. <a href=\"https://sharpapi.io\">Data provided by SharpAPI</a>.</i>`\n  ].join('\\n');\n  out.push({ json: { text } });\n}\nreturn out;"
+      },
+      "id": "dedupe-format-tg",
+      "name": "Filter Fresh & Format Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "telegram-send",
+      "name": "Send Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [940, 300],
+      "credentials": {
+        "telegramApi": { "id": "REPLACE_WITH_YOUR_TELEGRAM_CREDENTIAL", "name": "Telegram Bot" }
+      }
+    }
+  ],
+  "connections": {
+    "Every 1 Minute": { "main": [[{ "node": "SharpAPI Find Arbitrage", "type": "main", "index": 0 }]] },
+    "SharpAPI Find Arbitrage": { "main": [[{ "node": "Filter Fresh & Format Message", "type": "main", "index": 0 }]] },
+    "Filter Fresh & Format Message": { "main": [[{ "node": "Send Telegram Alert", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

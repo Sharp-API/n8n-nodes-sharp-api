@@ -1,0 +1,15 @@
+{
+  "node": "@sharp-api/n8n-nodes-sharp-api.sharpApi",
+  "nodeVersion": "1.0",
+  "codexVersion": "1.0",
+  "categories": ["Data & Storage", "Analytics", "Utility"],
+  "resources": {
+    "credentialDocumentation": [
+      { "url": "https://docs.sharpapi.io/en/authentication/" }
+    ],
+    "primaryDocumentation": [
+      { "url": "https://docs.sharpapi.io/" }
+    ]
+  },
+  "alias": ["sports odds", "betting", "ev", "arbitrage", "sportsbook", "pinnacle", "draftkings", "fanduel", "polymarket", "kalshi"]
+}

@@ -1,0 +1,72 @@
+{
+  "name": "SharpAPI — Scheduled Google Sheets Odds Logger (Free-Tier Ready)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 15 }]
+        }
+      },
+      "id": "schedule-sheet",
+      "name": "Every 15 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "resource": "odds",
+        "operation": "getOdds",
+        "oddsFilters": {
+          "league": "nba",
+          "market": "moneyline",
+          "sportsbook": "draftkings,fanduel",
+          "is_main_line": "true",
+          "is_live": "false",
+          "group_by": "event",
+          "limit": 100
+        }
+      },
+      "id": "sharpapi-odds",
+      "name": "SharpAPI Get NBA Odds",
+      "type": "@sharp-api/n8n-nodes-sharp-api.sharpApi",
+      "typeVersion": 1,
+      "position": [460, 300],
+      "credentials": {
+        "sharpApiOddsApi": { "id": "REPLACE_WITH_YOUR_SHARPAPI_CREDENTIAL", "name": "SharpAPI Odds API" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ts = new Date().toISOString();\nconst out = [];\nfor (const { json: ev } of $input.all()) {\n  if (!ev) continue;\n  const evOdds = Array.isArray(ev.odds) ? ev.odds : [ev];\n  const startTime = ev.start_time || '';\n  const game = ev.event_name || `${ev.away_team || ''} @ ${ev.home_team || ''}`;\n  for (const r of evOdds) {\n    if (!r || r.is_active === false || r.is_pickem === true || r.is_stale_pregame_price === true) continue;\n    out.push({\n      json: {\n        logged_at: ts,\n        league: ev.league || r.league || '',\n        game,\n        start_time: startTime,\n        market: r.market_type || '',\n        selection: r.player_name ? `${r.player_name} ${r.selection}` : (r.selection || ''),\n        line: r.line ?? '',\n        sportsbook: r.sportsbook || '',\n        odds_american: r.odds_american,\n        odds_decimal: r.odds_decimal,\n        deep_link: r.deep_link || '',\n        source: 'Data provided by SharpAPI (sharpapi.io)'\n      }\n    });\n  }\n}\nreturn out;"
+      },
+      "id": "shape-rows",
+      "name": "Shape Sheet Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "mode": "name", "value": "OddsLog" },
+        "columns": { "mappingMode": "autoMapInputData" }
+      },
+      "id": "sheets-append",
+      "name": "Append to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [940, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": { "id": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_CREDENTIAL", "name": "Google Sheets OAuth2 API" }
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 Minutes": { "main": [[{ "node": "SharpAPI Get NBA Odds", "type": "main", "index": 0 }]] },
+    "SharpAPI Get NBA Odds": { "main": [[{ "node": "Shape Sheet Rows", "type": "main", "index": 0 }]] },
+    "Shape Sheet Rows": { "main": [[{ "node": "Append to Google Sheets", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}
