@@ -269,13 +269,13 @@ const DELTA_LINE_TYPE_FILTER: INodeProperties = {
 	routing: { send: { type: 'query', property: 'is_main_line', value: '={{ $value || undefined }}' } },
 };
 
-const LIMIT_FILTER = (defaultVal: number, maxVal = 200): INodeProperties => ({
+const LIMIT_FILTER = (maxVal = 200): INodeProperties => ({
 	displayName: 'Limit',
 	name: 'limit',
 	type: 'number',
-	default: defaultVal,
+	default: 50,
 	typeOptions: { minValue: 1, maxValue: maxVal },
-	description: `Maximum number of rows (or events when grouped) to return per page (1–${maxVal})`,
+	description: 'Max number of results to return',
 	routing: { send: { type: 'query', property: 'limit' } },
 });
 
@@ -423,12 +423,12 @@ export class SharpApi implements INodeType {
 				type: 'options',
 				noDataExpression: true,
 				options: [
-					{ name: 'Odds', value: 'odds' },
-					{ name: 'Opportunity (+EV / Arb / Middle / Low-Hold)', value: 'opportunity' },
-					{ name: 'Event & Live Score', value: 'event' },
-					{ name: 'Prediction Market & Future', value: 'marketSpecial' },
-					{ name: 'Catalog', value: 'catalog' },
 					{ name: 'Account', value: 'account' },
+					{ name: 'Catalog', value: 'catalog' },
+					{ name: 'Event & Live Score', value: 'event' },
+					{ name: 'Odds Board', value: 'odds' },
+					{ name: 'Opportunity (+EV / Arb / Middle / Low-Hold)', value: 'opportunity' },
+					{ name: 'Prediction Market & Future', value: 'marketSpecial' },
 				],
 				default: 'odds',
 			},
@@ -584,7 +584,7 @@ export class SharpApi implements INodeType {
 					GROUP_BY_FILTER,
 					STATE_FILTER,
 					CURSOR_FILTER,
-					LIMIT_FILTER(50),
+					LIMIT_FILTER(),
 				],
 			},
 			{
@@ -599,7 +599,7 @@ export class SharpApi implements INodeType {
 					SPORTSBOOK_FILTER('draftkings,fanduel'),
 					LINE_TYPE_FILTER,
 					GAME_STATE_FILTER,
-					LIMIT_FILTER(50),
+					LIMIT_FILTER(),
 				],
 			},
 			{
@@ -639,7 +639,7 @@ export class SharpApi implements INodeType {
 					GAME_STATE_FILTER,
 					STATE_FILTER,
 					CURSOR_FILTER,
-					LIMIT_FILTER(50, 500),
+					LIMIT_FILTER(500),
 				],
 			},
 
@@ -654,7 +654,7 @@ export class SharpApi implements INodeType {
 					{
 						name: 'Find +EV Bets',
 						value: 'getEv',
-						action: 'Find positive expected value (+EV) bets (Pro+)',
+						action: 'Find positive expected value bets',
 						routing: {
 							request: { method: 'GET', url: '/opportunities/ev' },
 							operations: { pagination: paginateSharpApi },
@@ -664,7 +664,7 @@ export class SharpApi implements INodeType {
 					{
 						name: 'Find Arbitrage',
 						value: 'getArbitrage',
-						action: 'Find live and pregame arbitrage opportunities (Hobby+)',
+						action: 'Find live and pregame arbitrage opportunities',
 						routing: {
 							request: { method: 'GET', url: '/opportunities/arbitrage' },
 							operations: { pagination: paginateSharpApi },
@@ -674,7 +674,7 @@ export class SharpApi implements INodeType {
 					{
 						name: 'Find Middles',
 						value: 'getMiddles',
-						action: 'Find middle betting opportunities (Pro+)',
+						action: 'Find middle betting opportunities',
 						routing: {
 							request: { method: 'GET', url: '/opportunities/middles' },
 							operations: { pagination: paginateSharpApi },
@@ -684,7 +684,7 @@ export class SharpApi implements INodeType {
 					{
 						name: 'Find Low-Hold Markets',
 						value: 'getLowHold',
-						action: 'Find low-hold / promo-conversion markets (Pro+)',
+						action: 'Find low hold and promo conversion markets',
 						routing: {
 							request: { method: 'GET', url: '/opportunities/low_hold' },
 							operations: { pagination: paginateSharpApi },
@@ -717,7 +717,7 @@ export class SharpApi implements INodeType {
 					GAME_STATE_FILTER,
 					STATE_FILTER,
 					CURSOR_FILTER,
-					LIMIT_FILTER(25),
+					LIMIT_FILTER(),
 				],
 			},
 			{
@@ -742,7 +742,7 @@ export class SharpApi implements INodeType {
 					},
 					GAME_STATE_FILTER,
 					STATE_FILTER,
-					LIMIT_FILTER(25),
+					LIMIT_FILTER(),
 				],
 			},
 			{
@@ -767,7 +767,7 @@ export class SharpApi implements INodeType {
 					},
 					GAME_STATE_FILTER,
 					STATE_FILTER,
-					LIMIT_FILTER(25),
+					LIMIT_FILTER(),
 				],
 			},
 
@@ -792,7 +792,7 @@ export class SharpApi implements INodeType {
 					{
 						name: 'Get Event Odds',
 						value: 'getEventOdds',
-						action: 'Get filtered, paginated odds for a specific event ID',
+						action: 'Get filtered and paginated odds for an event',
 						routing: {
 							request: { method: 'GET', url: '/odds' },
 							operations: { pagination: paginateSharpApi },
@@ -802,7 +802,7 @@ export class SharpApi implements INodeType {
 					{
 						name: 'Get Live Game State',
 						value: 'getGameState',
-						action: 'Get live scores, clocks, and periods (Game State add-on)',
+						action: 'Get live scores and game clocks',
 						routing: {
 							request: { method: 'GET', url: '/gamestate' },
 							output: { postReceive: [unpackGameState] },
@@ -851,7 +851,7 @@ export class SharpApi implements INodeType {
 					},
 					SEARCH_QUERY_FILTER,
 					CURSOR_FILTER,
-					LIMIT_FILTER(50),
+					LIMIT_FILTER(),
 				],
 			},
 			{
@@ -870,7 +870,7 @@ export class SharpApi implements INodeType {
 					GROUP_BY_FILTER,
 					STATE_FILTER,
 					CURSOR_FILTER,
-					LIMIT_FILTER(50),
+					LIMIT_FILTER(),
 				],
 			},
 			{
@@ -894,7 +894,7 @@ export class SharpApi implements INodeType {
 					{
 						name: 'Get Prediction Markets',
 						value: 'getPredictionMarkets',
-						action: 'Get Kalshi and Polymarket sports/event markets (Hobby+)',
+						action: 'Get prediction market odds',
 						routing: {
 							request: { method: 'GET', url: '/prediction-markets' },
 							operations: { pagination: paginateSharpApi },
@@ -904,7 +904,7 @@ export class SharpApi implements INodeType {
 					{
 						name: 'List Futures (Enterprise)',
 						value: 'listFutures',
-						action: 'List available futures markets and future IDs (Enterprise plan)',
+						action: 'List available futures markets',
 						routing: {
 							request: { method: 'GET', url: '/futures' },
 							output: { postReceive: [unpackEnvelope] },
@@ -913,7 +913,7 @@ export class SharpApi implements INodeType {
 					{
 						name: 'Get Futures Odds (Enterprise)',
 						value: 'getFuturesOdds',
-						action: 'Get championship and season futures odds (Enterprise plan)',
+						action: 'Get championship and season futures odds',
 						routing: {
 							request: { method: 'GET', url: '/futures/odds' },
 							operations: { pagination: paginateSharpApi },
@@ -983,7 +983,7 @@ export class SharpApi implements INodeType {
 					SPORTSBOOK_FILTER('polymarket,kalshi'),
 					SEARCH_QUERY_FILTER,
 					CURSOR_FILTER,
-					LIMIT_FILTER(50),
+					LIMIT_FILTER(),
 				],
 			},
 			{
@@ -1019,7 +1019,7 @@ export class SharpApi implements INodeType {
 				placeholder: 'Add Filter',
 				default: {},
 				displayOptions: { show: { resource: ['marketSpecial'], operation: ['getFuturesOdds'] } },
-				options: [SPORT_FILTER, SPORTSBOOK_FILTER('draftkings,fanduel'), LIMIT_FILTER(50)],
+				options: [SPORT_FILTER, SPORTSBOOK_FILTER('draftkings,fanduel'), LIMIT_FILTER()],
 			},
 
 			/* ─────────────────── CATALOG OPERATIONS ─────────────────── */
@@ -1081,7 +1081,7 @@ export class SharpApi implements INodeType {
 					{
 						name: 'Get Account Info',
 						value: 'getAccount',
-						action: 'Get current plan tier, features, and rate limits',
+						action: 'Get current plan tier and rate limits',
 						routing: {
 							request: { method: 'GET', url: '/account' },
 							output: { postReceive: [unpackEnvelope] },
@@ -1090,7 +1090,7 @@ export class SharpApi implements INodeType {
 					{
 						name: 'Get Usage',
 						value: 'getUsage',
-						action: 'Get API request usage statistics',
+						action: 'Get request usage statistics',
 						routing: {
 							request: { method: 'GET', url: '/account/usage' },
 							output: { postReceive: [unpackEnvelope] },
@@ -1106,8 +1106,8 @@ export class SharpApi implements INodeType {
 				name: 'returnAll',
 				type: 'boolean',
 				default: false,
-				description:
-					'Whether to automatically paginate through all available pages (up to 10 pages / 2,000 rows using cursor or offset pagination). With Group By Event, Return All stops at 600 events, so filter by league.',
+				description: 'Whether to return all results or only up to a given limit',
+				hint: 'Walks up to 10 pages (2,000 rows). With Group By Event, Return All stops at 600 events, so filter by league.',
 				displayOptions: { show: { operation: PAGINATED_OPERATIONS } },
 				routing: {
 					send: {

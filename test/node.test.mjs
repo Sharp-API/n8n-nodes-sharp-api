@@ -129,8 +129,8 @@ test('All 20 operations have accurate URLs, pagination, AI descriptions, and zer
 		'listFutures has no API pagination and must not show Return All',
 	);
 	assert.ok(
-		returnAllProp.description?.includes('600 events'),
-		'returnAll description must warn about 600-event cap when Group By Event is used',
+		(returnAllProp.hint || returnAllProp.description)?.includes('600 events'),
+		'returnAll hint/description must warn about 600-event cap when Group By Event is used',
 	);
 
 	// Verify List Futures future_type uses valid API enum dropdown (TEAM / PLAYER / UNKNOWN)

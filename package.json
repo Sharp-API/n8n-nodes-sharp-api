@@ -1,6 +1,6 @@
 {
   "name": "@sharp-api/n8n-nodes-sharp-api",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Official n8n community node for SharpAPI — real-time sportsbook odds, player props, +EV bets, arbitrage, middles, live scores, and prediction markets.",
   "keywords": [
     "n8n-community-node-package",
